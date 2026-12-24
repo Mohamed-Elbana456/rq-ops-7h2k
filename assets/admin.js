@@ -220,7 +220,7 @@ function subscribeAlerts() {
 
 /* ---------------- التنقل ---------------- */
 var TABS = [['overview', 'نظرة عامة'], ['deposits', 'الإيداعات'], ['orders', 'الطلبات'],
-  ['verify', 'تأكيد الحسابات'], ['services', 'الخدمات'], ['platforms', 'المنصات'],
+  ['services', 'الخدمات'], ['platforms', 'المنصات'],
   ['coupons', 'الكوبونات'], ['games', 'شحن الألعاب'], ['numbers', 'أرقام الموقع'], ['customers', 'العملاء'], ['owners', 'المالكين'],
   ['settings', 'الإعدادات'], ['security', 'سجل الأمان']];
 
@@ -234,7 +234,6 @@ async function render() {
     if (S.section === 'overview') body = await secOverview();
     else if (S.section === 'deposits') body = await secDeposits();
     else if (S.section === 'orders') body = await secOrders();
-    else if (S.section === 'verify') body = await secVerify();
     else if (S.section === 'services') body = await secServices();
     else if (S.section === 'platforms') body = await secPlatforms();
     else if (S.section === 'coupons') body = await secCoupons();
@@ -388,23 +387,6 @@ async function secOrders() {
     }).join('') + '</tbody></table></div>';
 }
 
-/* ---------------- تأكيد الحسابات ---------------- */
-async function secVerify() {
-  var r = await sb.from('profiles').select('*').eq('email_verified', false).order('created_at', { ascending: false }).limit(200);
-  var list = r.data || [];
-  if (!list.length) return '<div class="empty" style="margin-top:14px">كل الحسابات متأكدة ✅</div>';
-  return '<div class="small muted" style="margin-top:10px">العميل بيبعت الكود على واتساب، وانت بتقارنه بالكود اللي هنا وتأكد الحساب.</div>' +
-    '<div class="table-wrap" style="margin-top:10px"><table><thead><tr><th>البريد</th><th>الاسم</th><th>الموبايل</th><th>كود التأكيد</th><th>التسجيل</th><th>إجراء</th></tr></thead><tbody>' +
-    list.map(function (p) {
-      var wa = p.phone ? waLink(p.phone, 'أهلًا، بخصوص تأكيد حسابك في رشق:') : '';
-      return '<tr><td>' + esc(p.email || '') + '</td><td>' + esc(p.full_name || '-') + '</td><td>' + esc(p.phone || '-') + '</td>' +
-        '<td><b style="letter-spacing:2px">' + esc(p.verify_code || '-') + '</b></td>' +
-        '<td class="small">' + esc(dt(p.created_at)) + '</td>' +
-        '<td><button class="btn btn-green btn-sm" data-verify="' + p.id + '">تأكيد الحساب</button>' +
-        (wa ? ' <a class="btn btn-ghost btn-sm" target="_blank" rel="noopener" href="' + esc(wa) + '">واتساب</a>' : '') + '</td></tr>';
-    }).join('') + '</tbody></table></div>';
-}
-
 /* ---------------- الخدمات ---------------- */
 async function secServices() {
   var pf = await sb.from('platforms').select('*').order('sort_order');
@@ -547,17 +529,14 @@ async function secCustomers() {
   var list = r.data || [];
   if (!list.length) return '<div class="empty" style="margin-top:14px">مفيش عملاء.</div>';
   return '<div class="table-wrap" style="margin-top:12px"><table><thead><tr>' +
-    '<th>البريد</th><th>الاسم</th><th>الرصيد</th><th>مؤكد</th><th>الحالة</th><th>إجراءات</th></tr></thead><tbody>' +
+    '<th>البريد</th><th>الاسم</th><th>الرصيد</th><th>الحالة</th><th>إجراءات</th></tr></thead><tbody>' +
     list.map(function (c) {
       var prot = c.role === 'owner';
       return '<tr><td>' + esc(c.email || '') + '</td><td>' + esc(c.full_name || '') + '</td>' +
         '<td><b>' + esc(money(c.balance)) + '</b></td>' +
-        '<td>' + (c.email_verified ? '<span class="pill green">مؤكد</span>' : '<span class="pill amber">' + esc(c.verify_code || '—') + '</span>') + '</td>' +
         '<td>' + (c.is_blocked ? '<span class="pill red">موقوف</span>' : '<span class="pill green">شغال</span>') +
           (prot ? ' <span class="pill protected">مالك</span>' : '') + '</td>' +
         '<td><button class="btn btn-ghost btn-sm" data-adjust="' + c.id + '">تعديل رصيد</button> ' +
-          (c.email_verified ? '<button class="btn btn-ghost btn-sm" data-unverify="' + c.id + '">إلغاء التأكيد</button> '
-                            : '<button class="btn btn-green btn-sm" data-verify="' + c.id + '">تأكيد</button> ') +
           '<button class="btn ' + (c.is_blocked ? 'btn-green' : 'btn-danger') + ' btn-sm" data-block="' + c.id + '" data-to="' + (c.is_blocked ? '0' : '1') + '">' +
           (c.is_blocked ? 'تشغيل' : 'إيقاف') + '</button></td></tr>';
     }).join('') + '</tbody></table></div>';
@@ -640,17 +619,6 @@ document.addEventListener('click', async function (e) {
     if (note === null) return;
     var r2 = await sb.rpc('reject_deposit', { p_deposit_id: el.getAttribute('data-reject'), p_note: note || null });
     toast(r2.error ? errText(r2.error) : 'تم الرفض', r2.error ? 'err' : 'ok'); render(); return;
-  }
-  if (el.hasAttribute && el.hasAttribute('data-verify')) {
-    var r3 = await sb.rpc('admin_verify_email', { p_user_id: el.getAttribute('data-verify'), p_verified: true });
-    if (r3.error) toast(errText(r3.error), 'err');
-    else if (r3.data && r3.data.ok === false) toast(ERR[r3.data.error] || 'مرفوض', 'err');
-    else toast('تم تأكيد الحساب ✅', 'ok');
-    render(); return;
-  }
-  if (el.hasAttribute && el.hasAttribute('data-unverify')) {
-    var r3b = await sb.rpc('admin_verify_email', { p_user_id: el.getAttribute('data-unverify'), p_verified: false });
-    toast(r3b.error ? errText(r3b.error) : 'اتشال التأكيد', r3b.error ? 'err' : 'ok'); render(); return;
   }
   if (el.hasAttribute && el.hasAttribute('data-adjust')) {
     var v = await askText('تعديل الرصيد', 'مثال: 100 أو -50');
