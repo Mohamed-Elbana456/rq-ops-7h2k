@@ -49,6 +49,8 @@ var ERR = {
   DEPOSIT_NOT_FOUND: 'طلب الإيداع مش موجود.',
   ORDER_NOT_FOUND: 'الطلب مش موجود.',
   INVALID_STATUS: 'حالة غير معروفة.',
+  INVALID_NUMBER: 'الرقم لازم يكون أرقام بس، من 8 لـ 15 رقم.',
+  TOO_MANY_NUMBERS: 'أقصى عدد أرقام إضافية 10.',
   AUTH_REQUIRED: 'لازم تسجّل دخول.',
   RATE_LIMITED: 'محاولات كتير في وقت قصير. استنى شوية.'
 };
@@ -219,7 +221,7 @@ function subscribeAlerts() {
 /* ---------------- التنقل ---------------- */
 var TABS = [['overview', 'نظرة عامة'], ['deposits', 'الإيداعات'], ['orders', 'الطلبات'],
   ['verify', 'تأكيد الحسابات'], ['services', 'الخدمات'], ['platforms', 'المنصات'],
-  ['coupons', 'الكوبونات'], ['games', 'شحن الألعاب'], ['customers', 'العملاء'], ['owners', 'المالكين'],
+  ['coupons', 'الكوبونات'], ['games', 'شحن الألعاب'], ['numbers', 'أرقام الموقع'], ['customers', 'العملاء'], ['owners', 'المالكين'],
   ['settings', 'الإعدادات'], ['security', 'سجل الأمان']];
 
 async function render() {
@@ -237,6 +239,7 @@ async function render() {
     else if (S.section === 'platforms') body = await secPlatforms();
     else if (S.section === 'coupons') body = await secCoupons();
     else if (S.section === 'games') body = await secGames();
+    else if (S.section === 'numbers') body = await secNumbers();
     else if (S.section === 'customers') body = await secCustomers();
     else if (S.section === 'owners') body = await secOwners();
     else if (S.section === 'settings') body = await secSettings();
@@ -447,6 +450,33 @@ async function secGames() {
       '<div id="pkgForm-' + g1.id + '"></div></div>';
   }).join('');
   return '<div class="small muted" style="margin-top:10px">الباقات والأسعار اللي هنا هي اللي العملاء بيشوفوها في صفحة شحن الألعاب.</div>' + addGame + blocks;
+}
+
+/* ---------------- أرقام الموقع ---------------- */
+var EXTRA = null;
+function digitsOf(v) { return String(v || '').replace(/[^0-9]/g, ''); }
+function validNumber(v) { var d = digitsOf(v); return d.length === 0 || (d.length >= 8 && d.length <= 15); }
+async function secNumbers() {
+  if (EXTRA === null) {
+    var x = (S.settings && S.settings.extra_numbers) || [];
+    EXTRA = Array.isArray(x) ? x.slice() : [];
+  }
+  var st = S.settings || {};
+  var rows = EXTRA.map(function (x, i) {
+    return '<div class="row" style="margin-top:8px;gap:8px;flex-wrap:wrap">' +
+      '<input class="input" style="flex:1;min-width:130px" value="' + esc(x.label || '') + '" data-ex="label" data-idx="' + i + '" placeholder="اسم الرقم (مثال: واتساب الدعم)">' +
+      '<input class="input" style="width:150px" value="' + esc(x.number || '') + '" data-ex="number" data-idx="' + i + '" inputmode="numeric" placeholder="01xxxxxxxxx">' +
+      '<button class="btn btn-danger btn-sm" data-exdel="' + i + '">حذف</button></div>';
+  }).join('');
+  return '<div class="card" style="margin-top:12px"><b>أرقام الموقع</b>' +
+    '<div class="small muted">أي تعديل هنا بيظهر على الموقع للعملاء فورًا، وكل أزرار واتساب بتتبني من الرقم نفسه.</div>' +
+    '<div class="field"><label>رقم فودافون كاش (للإيداع)</label><input class="input" id="nmVodafone" inputmode="numeric" value="' + esc(st.vodafone_number || '') + '" placeholder="01xxxxxxxxx"></div>' +
+    '<div class="field"><label>رقم انستاباي (للإيداع)</label><input class="input" id="nmInstapay" inputmode="numeric" value="' + esc(st.instapay_number || '') + '" placeholder="01xxxxxxxxx"></div>' +
+    '<div class="field"><label>رقم واتساب خدمة العملاء</label><input class="input" id="nmWhatsapp" inputmode="numeric" value="' + esc(st.whatsapp_support || '') + '" placeholder="01xxxxxxxxx"></div>' +
+    '<div class="field"><label>رقم واتساب شحن الألعاب</label><input class="input" id="nmGames" inputmode="numeric" value="' + esc(st.whatsapp_games || '') + '" placeholder="01xxxxxxxxx"></div>' +
+    '<div class="field"><label>أرقام إضافية</label>' + (rows || '<div class="small muted">مفيش أرقام إضافية.</div>') +
+      '<button class="btn btn-ghost btn-sm" id="addExtraBtn" style="margin-top:8px">+ رقم إضافي</button></div>' +
+    '<button class="btn btn-gold btn-block" id="saveNumbersBtn" style="margin-top:10px">حفظ الأرقام</button></div>';
 }
 
 /* ---------------- العملاء ---------------- */
