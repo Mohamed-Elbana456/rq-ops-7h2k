@@ -249,6 +249,60 @@ async function render() {
   }
   var box = $('#secBody');
   if (box) box.innerHTML = body;
+  if (S.section === 'numbers') wireNumbers();
+}
+
+function wireNumbers() {
+  var save = document.getElementById('saveNumbersBtn');
+  if (save) save.addEventListener('click', function () { saveNumbers(); });
+  var add = document.getElementById('addExtraBtn');
+  if (add) add.addEventListener('click', function () {
+    if (EXTRA === null) EXTRA = [];
+    if (EXTRA.length >= 10) { toast('أقصى عدد أرقام إضافية 10', 'err'); return; }
+    snapshotNumbers();
+    document.querySelectorAll('[data-ex="number"]').forEach(function (inp) {
+      var i = parseInt(inp.getAttribute('data-idx'), 10);
+      var lab = document.querySelector('[data-ex="label"][data-idx="' + i + '"]');
+      if (EXTRA[i]) { EXTRA[i].number = inp.value; EXTRA[i].label = lab ? lab.value : ''; }
+    });
+    EXTRA.push({ label: '', number: '' });
+    render();
+  });
+  document.querySelectorAll('[data-exdel]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      snapshotNumbers();
+      EXTRA.splice(parseInt(b.getAttribute('data-exdel'), 10), 1);
+      render();
+    });
+  });
+}
+
+async function saveNumbers() {
+  var gv = function (id) { var e = document.getElementById(id); return e ? e.value.trim() : ''; };
+  var vod = gv('nmVodafone'), ins = gv('nmInstapay'), wa = gv('nmWhatsapp'), gw = gv('nmGames');
+  var extra = [];
+  document.querySelectorAll('[data-ex="number"]').forEach(function (inp) {
+    var i = parseInt(inp.getAttribute('data-idx'), 10);
+    var lab = document.querySelector('[data-ex="label"][data-idx="' + i + '"]');
+    extra.push({ label: lab ? lab.value.trim() : '', number: inp.value.trim() });
+  });
+  var msgBox = document.getElementById('numMsg');
+  if (msgBox) msgBox.textContent = 'جاري الحفظ…';
+  var bad = [vod, ins, wa, gw].some(function (v) { return !validNumber(v); }) ||
+            extra.some(function (x) { return x.number && !validNumber(x.number); });
+  if (bad) {
+    if (msgBox) msgBox.innerHTML = '<span style="color:var(--red)">راجع الأرقام: أرقام بس من 8 لـ 15 رقم</span>';
+    return;
+  }
+  var r = await sb.rpc('admin_save_numbers', { p_vodafone: vod, p_instapay: ins, p_whatsapp: wa, p_whatsapp_games: gw, p_extra: extra });
+  if (r.error) {
+    if (msgBox) msgBox.innerHTML = '<span style="color:var(--red)">' + esc(errText(r.error)) + ' (' + esc(String(r.error.message || r.error.code || '')) + ')</span>';
+    return;
+  }
+  EXTRA = null; DRAFT = null;
+  await loadSettings();
+  toast('تم حفظ الأرقام ✅', 'ok');
+  render();
 }
 
 /* ---------------- نظرة عامة ---------------- */
