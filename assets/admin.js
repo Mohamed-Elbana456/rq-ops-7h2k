@@ -219,7 +219,7 @@ function subscribeAlerts() {
 /* ---------------- التنقل ---------------- */
 var TABS = [['overview', 'نظرة عامة'], ['deposits', 'الإيداعات'], ['orders', 'الطلبات'],
   ['verify', 'تأكيد الحسابات'], ['services', 'الخدمات'], ['platforms', 'المنصات'],
-  ['coupons', 'الكوبونات'], ['customers', 'العملاء'], ['owners', 'المالكين'],
+  ['coupons', 'الكوبونات'], ['games', 'شحن الألعاب'], ['customers', 'العملاء'], ['owners', 'المالكين'],
   ['settings', 'الإعدادات'], ['security', 'سجل الأمان']];
 
 async function render() {
@@ -236,6 +236,7 @@ async function render() {
     else if (S.section === 'services') body = await secServices();
     else if (S.section === 'platforms') body = await secPlatforms();
     else if (S.section === 'coupons') body = await secCoupons();
+    else if (S.section === 'games') body = await secGames();
     else if (S.section === 'customers') body = await secCustomers();
     else if (S.section === 'owners') body = await secOwners();
     else if (S.section === 'settings') body = await secSettings();
@@ -415,6 +416,39 @@ async function secCoupons() {
   return form + table;
 }
 
+/* ---------------- شحن الألعاب ---------------- */
+async function secGames() {
+  var g = await sb.from('games').select('*').order('sort_order');
+  var pr = await sb.from('game_products').select('*').order('sort_order');
+  var games = g.data || [], prods = pr.data || [];
+  var addGame = '<div class="card" style="margin-top:12px"><b>إضافة لعبة</b><div class="stack" style="margin-top:10px">' +
+    '<input class="input" id="ngName" placeholder="اسم اللعبة (مثال: كلاش رويال)">' +
+    '<input class="input" id="ngSlug" placeholder="الرابط اللاتيني (مثال: clash-royale)">' +
+    '<button class="btn btn-gold" id="addGameBtn">إضافة اللعبة</button></div></div>';
+  var blocks = games.map(function (g1) {
+    var list = prods.filter(function (x) { return x.game_id === g1.id; });
+    return '<div class="card" style="margin-top:12px"><div class="row-between" style="gap:8px;flex-wrap:wrap">' +
+      '<div class="row" style="gap:8px;flex-wrap:wrap">' +
+        '<input class="input" style="width:170px" value="' + esc(g1.name_ar) + '" data-gm="name" data-id="' + g1.id + '">' +
+        '<input class="input" style="width:80px" type="number" value="' + num(g1.sort_order) + '" data-gm="sort" data-id="' + g1.id + '">' +
+        '<label class="small" style="display:flex;align-items:center;gap:6px"><input type="checkbox" data-gm="active" data-id="' + g1.id + '"' + (g1.is_active ? ' checked' : '') + '> مفعّلة</label>' +
+      '</div>' +
+      '<div class="row" style="gap:8px"><button class="btn btn-ghost btn-sm" data-save-game="' + g1.id + '">حفظ</button>' +
+      '<button class="btn btn-gold btn-sm" data-addpkg-for="' + g1.id + '">+ باقة</button></div></div>' +
+      '<div class="small muted">' + esc(g1.slug) + ' · ' + list.length + ' باقة</div>' +
+      (list.length ? '<div class="table-wrap" style="margin-top:8px"><table><thead><tr><th>الباقة</th><th>السعر</th><th>مفعّلة</th><th></th></tr></thead><tbody>' +
+        list.map(function (x) {
+          return '<tr><td><input class="input" style="width:180px" value="' + esc(x.name) + '" data-pk="name" data-id="' + x.id + '"></td>' +
+            '<td><input class="input" style="width:100px" type="number" step="0.01" value="' + num(x.price) + '" data-pk="price" data-id="' + x.id + '"></td>' +
+            '<td><input type="checkbox" data-pk="active" data-id="' + x.id + '"' + (x.is_active ? ' checked' : '') + '></td>' +
+            '<td><button class="btn btn-ghost btn-sm" data-save-pkg="' + x.id + '">حفظ</button> ' +
+            '<button class="btn btn-danger btn-sm" data-del-pkg="' + x.id + '">حذف</button></td></tr>';
+        }).join('') + '</tbody></table></div>' : '<div class="empty" style="margin-top:8px">مفيش باقات — الزوار هيشوفوا زر واتساب.</div>') +
+      '<div id="pkgForm-' + g1.id + '"></div></div>';
+  }).join('');
+  return '<div class="small muted" style="margin-top:10px">الباقات والأسعار اللي هنا هي اللي العملاء بيشوفوها في صفحة شحن الألعاب.</div>' + addGame + blocks;
+}
+
 /* ---------------- العملاء ---------------- */
 async function secCustomers() {
   var r = await sb.from('profiles').select('*').order('created_at', { ascending: false }).limit(300);
@@ -541,6 +575,53 @@ document.addEventListener('click', async function (e) {
     else toast('تم التحديث ✅', 'ok');
     render(); return;
   }
+if (el.hasAttribute && el.hasAttribute('data-save-game')) {
+    var gid = el.getAttribute('data-save-game');
+    var nm = document.querySelector('[data-gm="name"][data-id="' + gid + '"]').value.trim();
+    var so = parseInt(document.querySelector('[data-gm="sort"][data-id="' + gid + '"]').value, 10) || 0;
+    var ac = document.querySelector('[data-gm="active"][data-id="' + gid + '"]').checked;
+    var rg = await sb.from('games').update({ name_ar: nm, sort_order: so, is_active: ac }).eq('id', gid);
+    toast(rg.error ? errText(rg.error) : 'تم حفظ اللعبة ✅', rg.error ? 'err' : 'ok'); return;
+  }
+  if (el.hasAttribute && el.hasAttribute('data-addpkg-for')) {
+    var gid2 = el.getAttribute('data-addpkg-for');
+    var host = document.getElementById('pkgForm-' + gid2);
+    if (host) host.innerHTML = '<div class="row" style="margin-top:10px;gap:8px;flex-wrap:wrap">' +
+      '<input class="input" id="pkName-' + gid2 + '" placeholder="اسم الباقة (مثال: 310 شدة)" style="flex:1;min-width:150px">' +
+      '<input class="input" id="pkPrice-' + gid2 + '" type="number" step="0.01" placeholder="السعر" style="width:110px">' +
+      '<button class="btn btn-gold btn-sm" data-save-newpkg="' + gid2 + '">إضافة</button></div>';
+    return;
+  }
+  if (el.hasAttribute && el.hasAttribute('data-save-newpkg')) {
+    var gid3 = el.getAttribute('data-save-newpkg');
+    var pn = document.getElementById('pkName-' + gid3).value.trim();
+    var pp = parseFloat(document.getElementById('pkPrice-' + gid3).value);
+    if (!pn || !(pp > 0)) { toast('اكتب اسم الباقة والسعر', 'err'); return; }
+    var rp = await sb.from('game_products').insert({ game_id: gid3, name: pn, price: pp, sort_order: 99 });
+    toast(rp.error ? errText(rp.error) : 'تمت إضافة الباقة ✅', rp.error ? 'err' : 'ok'); render(); return;
+  }
+  if (el.hasAttribute && el.hasAttribute('data-save-pkg')) {
+    var pid2 = el.getAttribute('data-save-pkg');
+    var pn2 = document.querySelector('[data-pk="name"][data-id="' + pid2 + '"]').value.trim();
+    var pp2 = parseFloat(document.querySelector('[data-pk="price"][data-id="' + pid2 + '"]').value);
+    var pa2 = document.querySelector('[data-pk="active"][data-id="' + pid2 + '"]').checked;
+    if (!pn2 || !(pp2 > 0)) { toast('راجع اسم الباقة والسعر', 'err'); return; }
+    var rp2 = await sb.from('game_products').update({ name: pn2, price: pp2, is_active: pa2 }).eq('id', pid2);
+    toast(rp2.error ? errText(rp2.error) : 'تم حفظ الباقة ✅', rp2.error ? 'err' : 'ok'); return;
+  }
+  if (el.hasAttribute && el.hasAttribute('data-del-pkg')) {
+    if (!(await askConfirm('تحذف الباقة دي؟'))) return;
+    var rd = await sb.from('game_products').delete().eq('id', el.getAttribute('data-del-pkg'));
+    toast(rd.error ? errText(rd.error) : 'تم الحذف', rd.error ? 'err' : 'ok'); render(); return;
+  }
+  if (el.id === 'addGameBtn') {
+    var gn = ($('#ngName').value || '').trim();
+    var gs = ($('#ngSlug').value || '').trim().toLowerCase().replace(/[^a-z0-9-]/g, '-');
+    if (!gn || !gs) { toast('اكتب اسم اللعبة والرابط', 'err'); return; }
+    var rg2 = await sb.from('games').insert({ name_ar: gn, name_en: gn, slug: gs, sort_order: 99 });
+    toast(rg2.error ? (errText(rg2.error) + ' — ممكن الرابط مستخدم') : 'تمت إضافة اللعبة ✅', rg2.error ? 'err' : 'ok'); render(); return;
+  }
+
   if (el.hasAttribute && el.hasAttribute('data-save-svc')) {
     var id = el.getAttribute('data-save-svc');
     var price = parseFloat(document.querySelector('[data-sv="price"][data-id="' + id + '"]').value);
