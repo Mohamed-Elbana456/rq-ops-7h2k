@@ -72,6 +72,41 @@ function copyText(v) {
   else toast('انسخ يدوي: ' + v);
 }
 
+/* ---------------- نوافذ إدخال (بدل prompt/confirm) ---------------- */
+function askText(title, placeholder, value) {
+  return new Promise(function (resolve) {
+    var mask = document.createElement('div');
+    mask.className = 'modal-mask open';
+    mask.innerHTML = '<div class="modal"><div class="modal-head"><h3>' + esc(title) + '</h3></div>' +
+      '<input class="input" id="askInput" placeholder="' + esc(placeholder || '') + '" value="' + esc(value || '') + '">' +
+      '<div class="row" style="margin-top:12px;gap:8px"><button class="btn btn-gold btn-sm" id="askOk">تأكيد</button>' +
+      '<button class="btn btn-ghost btn-sm" id="askCancel">إلغاء</button></div></div>';
+    document.body.appendChild(mask);
+    var inp = mask.querySelector('#askInput');
+    setTimeout(function () { try { inp.focus(); } catch (e) {} }, 50);
+    function done(v) { try { mask.remove(); } catch (e) {} resolve(v); }
+    mask.querySelector('#askOk').addEventListener('click', function () { done(inp.value); });
+    mask.querySelector('#askCancel').addEventListener('click', function () { done(null); });
+    inp.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter') { e.preventDefault(); done(inp.value); }
+      if (e.key === 'Escape') { done(null); }
+    });
+  });
+}
+function askConfirm(title) {
+  return new Promise(function (resolve) {
+    var mask = document.createElement('div');
+    mask.className = 'modal-mask open';
+    mask.innerHTML = '<div class="modal"><div class="modal-head"><h3>' + esc(title) + '</h3></div>' +
+      '<div class="row" style="margin-top:6px;gap:8px"><button class="btn btn-danger btn-sm" id="cfYes">أيوه</button>' +
+      '<button class="btn btn-ghost btn-sm" id="cfNo">إلغاء</button></div></div>';
+    document.body.appendChild(mask);
+    function done(v) { try { mask.remove(); } catch (e) {} resolve(v); }
+    mask.querySelector('#cfYes').addEventListener('click', function () { done(true); });
+    mask.querySelector('#cfNo').addEventListener('click', function () { done(false); });
+  });
+}
+
 /* ---------------- الدخول ---------------- */
 function renderLogin(msg) {
   $('#logoutBtn').classList.add('hidden');
@@ -475,8 +510,9 @@ document.addEventListener('click', async function (e) {
     toast(r1.error ? errText(r1.error) : 'تم قبول الإيداع ✅', r1.error ? 'err' : 'ok'); render(); return;
   }
   if (el.hasAttribute && el.hasAttribute('data-reject')) {
-    var note = prompt('سبب الرفض (يظهر للعميل):') || null;
-    var r2 = await sb.rpc('reject_deposit', { p_deposit_id: el.getAttribute('data-reject'), p_note: note });
+    var note = await askText('سبب الرفض (يظهر للعميل)', 'اختياري');
+    if (note === null) return;
+    var r2 = await sb.rpc('reject_deposit', { p_deposit_id: el.getAttribute('data-reject'), p_note: note || null });
     toast(r2.error ? errText(r2.error) : 'تم الرفض', r2.error ? 'err' : 'ok'); render(); return;
   }
   if (el.hasAttribute && el.hasAttribute('data-verify')) {
@@ -491,7 +527,7 @@ document.addEventListener('click', async function (e) {
     toast(r3b.error ? errText(r3b.error) : 'اتشال التأكيد', r3b.error ? 'err' : 'ok'); render(); return;
   }
   if (el.hasAttribute && el.hasAttribute('data-adjust')) {
-    var v = prompt('المبلغ (مثال: 100 أو -50):');
+    var v = await askText('تعديل الرصيد', 'مثال: 100 أو -50');
     if (v === null) return;
     var amt = parseFloat(v);
     if (!amt) { toast('مبلغ غير صحيح', 'err'); return; }
@@ -551,7 +587,7 @@ document.addEventListener('click', async function (e) {
     toast(r10.error ? errText(r10.error) : 'تم التحديث ✅', r10.error ? 'err' : 'ok'); render(); return;
   }
   if (el.hasAttribute && el.hasAttribute('data-cpdel')) {
-    if (!confirm('متأكد تحذف الكوبون؟')) return;
+    if (!(await askConfirm('متأكد تحذف الكوبون؟'))) return;
     var r11 = await sb.from('coupons').delete().eq('id', el.getAttribute('data-cpdel'));
     toast(r11.error ? errText(r11.error) : 'تم الحذف', r11.error ? 'err' : 'ok'); render(); return;
   }
@@ -562,7 +598,7 @@ document.addEventListener('click', async function (e) {
     toast(r12.error ? errText(r12.error) : 'تمت الإضافة ✅', r12.error ? 'err' : 'ok'); render(); return;
   }
   if (el.hasAttribute && el.hasAttribute('data-ownerdel')) {
-    if (!confirm('تشيل المالك دا؟')) return;
+    if (!(await askConfirm('تشيل المالك دا؟'))) return;
     var r13 = await sb.rpc('admin_remove_owner', { p_user_id: el.getAttribute('data-ownerdel') });
     if (r13.error) toast(errText(r13.error), 'err');
     else if (r13.data && r13.data.ok === false) toast(ERR[r13.data.error] || 'مرفوض', 'err');
@@ -577,9 +613,9 @@ document.addEventListener('change', async function (e) {
   var status = sel.value;
   var note = null;
   if (status === 'rejected') {
-    var v = prompt('سبب الرفض (يوصل للعميل):');
+    var v = await askText('سبب الرفض (يوصل للعميل)', 'اكتب السبب');
     if (v === null) { render(); return; }
-    note = v;
+    note = v || null;
   }
   var r = await sb.rpc('set_order_status', { p_order_id: sel.getAttribute('data-orderstatus'), p_status: status, p_note: note });
   toast(r.error ? errText(r.error) : 'تم تحديث حالة الطلب ✅', r.error ? 'err' : 'ok');
