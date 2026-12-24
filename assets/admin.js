@@ -454,14 +454,21 @@ async function secGames() {
 
 /* ---------------- أرقام الموقع ---------------- */
 var EXTRA = null;
+var DRAFT = null;
 function digitsOf(v) { return String(v || '').replace(/[^0-9]/g, ''); }
 function validNumber(v) { var d = digitsOf(v); return d.length === 0 || (d.length >= 8 && d.length <= 15); }
+function snapshotNumbers() {
+  var gv = function (id) { var e = document.getElementById(id); return e ? e.value : null; };
+  if (!document.getElementById('nmVodafone')) return;
+  DRAFT = { vod: gv('nmVodafone'), ins: gv('nmInstapay'), wa: gv('nmWhatsapp'), gw: gv('nmGames') };
+}
 async function secNumbers() {
   if (EXTRA === null) {
     var x = (S.settings && S.settings.extra_numbers) || [];
     EXTRA = Array.isArray(x) ? x.slice() : [];
   }
   var st = S.settings || {};
+  var cur = DRAFT || { vod: st.vodafone_number || '', ins: st.instapay_number || '', wa: st.whatsapp_support || '', gw: st.whatsapp_games || '' };
   var rows = EXTRA.map(function (x, i) {
     return '<div class="row" style="margin-top:8px;gap:8px;flex-wrap:wrap">' +
       '<input class="input" style="flex:1;min-width:130px" value="' + esc(x.label || '') + '" data-ex="label" data-idx="' + i + '" placeholder="اسم الرقم (مثال: واتساب الدعم)">' +
@@ -470,10 +477,10 @@ async function secNumbers() {
   }).join('');
   return '<div class="card" style="margin-top:12px"><b>أرقام الموقع</b>' +
     '<div class="small muted">أي تعديل هنا بيظهر على الموقع للعملاء فورًا، وكل أزرار واتساب بتتبني من الرقم نفسه.</div>' +
-    '<div class="field"><label>رقم فودافون كاش (للإيداع)</label><input class="input" id="nmVodafone" inputmode="numeric" value="' + esc(st.vodafone_number || '') + '" placeholder="01xxxxxxxxx"></div>' +
-    '<div class="field"><label>رقم انستاباي (للإيداع)</label><input class="input" id="nmInstapay" inputmode="numeric" value="' + esc(st.instapay_number || '') + '" placeholder="01xxxxxxxxx"></div>' +
-    '<div class="field"><label>رقم واتساب خدمة العملاء</label><input class="input" id="nmWhatsapp" inputmode="numeric" value="' + esc(st.whatsapp_support || '') + '" placeholder="01xxxxxxxxx"></div>' +
-    '<div class="field"><label>رقم واتساب شحن الألعاب</label><input class="input" id="nmGames" inputmode="numeric" value="' + esc(st.whatsapp_games || '') + '" placeholder="01xxxxxxxxx"></div>' +
+    '<div class="field"><label>رقم فودافون كاش (للإيداع)</label><input class="input" id="nmVodafone" inputmode="numeric" value="' + esc(cur.vod) + '" placeholder="01xxxxxxxxx"></div>' +
+    '<div class="field"><label>رقم انستاباي (للإيداع)</label><input class="input" id="nmInstapay" inputmode="numeric" value="' + esc(cur.ins) + '" placeholder="01xxxxxxxxx"></div>' +
+    '<div class="field"><label>رقم واتساب خدمة العملاء</label><input class="input" id="nmWhatsapp" inputmode="numeric" value="' + esc(cur.wa) + '" placeholder="01xxxxxxxxx"></div>' +
+    '<div class="field"><label>رقم واتساب شحن الألعاب</label><input class="input" id="nmGames" inputmode="numeric" value="' + esc(cur.gw) + '" placeholder="01xxxxxxxxx"></div>' +
     '<div class="field"><label>أرقام إضافية</label>' + (rows || '<div class="small muted">مفيش أرقام إضافية.</div>') +
       '<button class="btn btn-ghost btn-sm" id="addExtraBtn" style="margin-top:8px">+ رقم إضافي</button></div>' +
     '<button class="btn btn-gold btn-block" id="saveNumbersBtn" style="margin-top:10px">حفظ الأرقام</button></div>';
