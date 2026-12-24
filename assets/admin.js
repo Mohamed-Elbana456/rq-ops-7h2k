@@ -483,6 +483,7 @@ async function secNumbers() {
     '<div class="field"><label>رقم واتساب شحن الألعاب</label><input class="input" id="nmGames" inputmode="numeric" value="' + esc(cur.gw) + '" placeholder="01xxxxxxxxx"></div>' +
     '<div class="field"><label>أرقام إضافية</label>' + (rows || '<div class="small muted">مفيش أرقام إضافية.</div>') +
       '<button class="btn btn-ghost btn-sm" id="addExtraBtn" style="margin-top:8px">+ رقم إضافي</button></div>' +
+    '<div id="numMsg" class="hint" style="margin-top:8px"></div>' +
     '<button class="btn btn-gold btn-block" id="saveNumbersBtn" style="margin-top:10px">حفظ الأرقام</button></div>';
 }
 
